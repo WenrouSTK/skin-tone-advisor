@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>肤色推荐 - AI 色彩顾问</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f8f7f4;--card:#fff;--text:#1a1a1a;--text2:#666;--text3:#999;
+  --border:rgba(0,0,0,.08);--accent:#d85a30;--accent2:#993c1d;
+  --r:16px;--shadow:0 2px 16px rgba(0,0,0,.06);
+}
+html{font-size:16px}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.6;
+  min-height:100dvh;-webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+.container{max-width:420px;margin:0 auto;padding:16px 16px 40px}
+
+/* header */
+.header{text-align:center;padding:24px 0 16px}
+.header h1{font-size:22px;font-weight:600;letter-spacing:-.5px}
+.header p{font-size:13px;color:var(--text2);margin-top:4px}
+.logo{font-size:36px;margin-bottom:8px;display:block}
+
+/* card */
+.card{
+  background:var(--card);border-radius:var(--r);
+  box-shadow:var(--shadow);border:1px solid var(--border);
+  padding:20px;margin-bottom:16px;
+}
+.card-title{font-size:15px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+
+/* upload area */
+.upload-area{
+  border:2px dashed rgba(0,0,0,.12);border-radius:12px;
+  padding:32px 16px;text-align:center;cursor:pointer;
+  transition:all .2s;position:relative;overflow:hidden;
+}
+.upload-area:hover,.upload-area.drag-over{border-color:var(--accent);background:rgba(216,90,48,.04)}
+.upload-icon{font-size:40px;margin-bottom:8px;display:block;opacity:.6}
+.upload-text{font-size:14px;color:var(--text2)}
+.upload-hint{font-size:12px;color:var(--text3);margin-top:4px}
+.upload-area input{display:none}
+
+/* camera buttons */
+.action-btns{display:flex;gap:10px;margin-top:12px}
+.action-btn{
+  flex:1;padding:12px;border-radius:12px;border:1px solid var(--border);
+  background:var(--card);font-size:14px;font-weight:500;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;
+  transition:all .2s;
+}
+.action-btn:active{transform:scale(.97)}
+.action-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.action-btn.primary:active{background:var(--accent2)}
+
+/* preview */
+.preview-wrap{position:relative;border-radius:12px;overflow:hidden;display:none}
+.preview-wrap img,.preview-wrap video{width:100%;display:block;border-radius:12px}
+.preview-wrap canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+.preview-overlay{
+  position:absolute;bottom:0;left:0;right:0;padding:12px;
+  background:linear-gradient(transparent,rgba(0,0,0,.5));
+  display:flex;gap:8px;justify-content:center;
+}
+.preview-overlay .action-btn{background:rgba(255,255,255,.9);color:var(--text);border:none;flex:0 0 auto;padding:10px 16px}
+
+/* sample point */
+.sample-ring{
+  position:absolute;width:36px;height:36px;border-radius:50%;
+  border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 2px 8px rgba(0,0,0,.3);
+  transform:translate(-50%,-50%);pointer-events:none;display:none;
+  z-index:5;
+}
+
+/* camera view */
+.camera-view{display:none;position:relative}
+.camera-view video{width:100%;border-radius:12px;display:block}
+.camera-controls{display:flex;gap:10px;margin-top:12px;justify-content:center}
+
+/* results */
+.results{display:none}
+
+/* skin tone badge */
+.tone-display{
+  display:flex;align-items:center;gap:16px;padding:16px;
+  background:var(--bg);border-radius:12px;margin-bottom:16px;
+}
+.tone-circle{
+  width:72px;height:72px;border-radius:50%;flex-shrink:0;
+  border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
+.tone-info h3{font-size:18px;font-weight:600}
+.tone-info p{font-size:13px;color:var(--text2);margin-top:2px}
+
+/* metrics */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.metric{background:var(--bg);border-radius:10px;padding:12px;text-align:center}
+.metric-label{font-size:12px;color:var(--text3);margin-bottom:2px}
+.metric-value{font-size:16px;font-weight:600}
+
+/* color palette */
+.palette-section{margin-bottom:16px}
+.palette-label{font-size:13px;font-weight:500;margin-bottom:8px;color:var(--text2)}
+.palette-row{display:flex;gap:6px;flex-wrap:wrap}
+.palette-chip{
+  width:44px;height:44px;border-radius:10px;
+  border:1px solid rgba(0,0,0,.06);cursor:pointer;
+  transition:transform .15s;position:relative;
+}
+.palette-chip:active{transform:scale(1.15)}
+.palette-chip .tooltip{
+  display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:var(--text);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px;
+  white-space:nowrap;pointer-events:none;
+}
+.palette-chip:hover .tooltip{display:block}
+
+/* recommendation cards */
+.reco-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.reco-card{
+  background:var(--bg);border-radius:12px;padding:14px;
+  display:flex;gap:12px;align-items:flex-start;
+}
+.reco-icon{font-size:24px;flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:var(--card);border-radius:10px}
+.reco-content h4{font-size:14px;font-weight:600;margin-bottom:4px}
+.reco-content p{font-size:13px;color:var(--text2);line-height:1.5}
+.reco-colors{display:flex;gap:4px;margin-top:6px}
+.reco-colors span{width:20px;height:20px;border-radius:6px;border:1px solid rgba(0,0,0,.06)}
+
+/* season badge */
+.season-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:4px 12px;border-radius:20px;font-size:13px;font-weight:500;
+  margin-bottom:8px;
+}
+.season-spring{background:#fef3c7;color:#92400e}
+.season-summer{background:#dbeafe;color:#1e40af}
+.season-autumn{background:#fed7aa;color:#9a3412}
+.season-winter{background:#e0e7ff;color:#3730a3}
+
+/* fitzpatrick scale */
+.fitz-scale{display:flex;gap:4px;margin:12px 0}
+.fitz-item{
+  flex:1;height:32px;border-radius:8px;position:relative;
+  border:2px solid transparent;transition:all .2s;
+}
+.fitz-item.active{border-color:var(--accent);transform:scaleY(1.15)}
+.fitz-item span{
+  position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);
+  font-size:10px;color:var(--text3);white-space:nowrap;
+}
+
+/* instructions banner */
+.instruction{
+  background:#fffbeb;border:1px solid #fde68a;border-radius:12px;
+  padding:12px 14px;font-size:13px;color:#92400e;margin-bottom:16px;
+  display:flex;gap:8px;align-items:flex-start;
+}
+.instruction-icon{font-size:18px;flex-shrink:0}
+
+/* retry button */
+.retry-btn{
+  width:100%;padding:14px;border-radius:12px;border:none;
+  background:var(--accent);color:#fff;font-size:15px;font-weight:600;
+  cursor:pointer;margin-top:8px;transition:all .2s;
+}
+.retry-btn:active{background:var(--accent2);transform:scale(.98)}
+
+/* loading */
+.loading{display:none;text-align:center;padding:40px 0}
+.loading-spinner{
+  width:40px;height:40px;border:3px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;
+  animation:spin .8s linear infinite;margin:0 auto 12px;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading p{font-size:14px;color:var(--text2)}
+
+/* animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.fade-up{animation:fadeUp .4s ease-out both}
+.delay-1{animation-delay:.1s}.delay-2{animation-delay:.2s}.delay-3{animation-delay:.3s}
+
+/* responsive */
+@media(max-width:420px){.container{padding:12px 12px 32px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <span class="logo" role="img" aria-label="palette">&#x1F3A8;</span>
+    <h1>肤色推荐</h1>
+    <p>拍照即知肤色，一键获取穿搭建议</p>
+  </div>
+
+  <!-- Instruction -->
+  <div class="instruction" id="instruction">
+    <span class="instruction-icon">&#x1F4A1;</span>
+    <div>
+      <b>拍摄建议：</b>在自然光下，对准手臂内侧或面部无瑕疵区域拍摄，避免强光/逆光。上传后点击图片选取肤色区域。
+    </div>
+  </div>
+
+  <!-- Upload Card -->
+  <div class="card" id="uploadCard">
+    <div class="card-title"><span>&#x1F4F7;</span> 上传照片</div>
+    <div class="upload-area" id="uploadArea">
+      <span class="upload-icon">&#x1F5BC;</span>
+      <div class="upload-text">点击上传或拖拽图片到这里</div>
+      <div class="upload-hint">支持 JPG / PNG / HEIC</div>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+    <div class="action-btns">
+      <button class="action-btn" id="albumBtn" onclick="document.getElementById('fileInput').click()">
+        <span>&#x1F4C1;</span> 相册
+      </button>
+      <button class="action-btn primary" id="cameraBtn">
+        <span>&#x1F4F8;</span> 拍照
+      </button>
+    </div>
+  </div>
+
+  <!-- Camera View -->
+  <div class="card camera-view" id="cameraView">
+    <div class="card-title"><span>&#x1F4F7;</span> 实时取景</div>
+    <video id="cameraVideo" autoplay playsinline muted></video>
+    <div class="camera-controls">
+      <button class="action-btn" onclick="closeCamera()"><span>&#x2716;</span> 取消</button>
+      <button class="action-btn primary" onclick="capturePhoto()"><span>&#x1F4F8;</span> 拍照</button>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="card" id="previewCard" style="display:none">
+    <div class="card-title"><span>&#x1F50D;</span> 点击图片选取肤色区域</div>
+    <div class="preview-wrap" id="previewWrap">
+      <img id="previewImg" alt="preview">
+      <canvas id="previewCanvas"></canvas>
+      <div class="sample-ring" id="sampleRing"></div>
+    </div>
+    <div class="action-btns" style="margin-top:12px">
+      <button class="action-btn" onclick="resetAll()"><span>&#x1F504;</span> 重新选择</button>
+      <button class="action-btn primary" id="analyzeBtn" disabled onclick="analyzeColor()"><span>&#x2728;</span> 分析肤色</button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="loading-spinner"></div>
+    <p>正在分析您的肤色...</p>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+    <!-- Tone Display -->
+    <div class="card fade-up">
+      <div class="card-title"><span>&#x1F3AF;</span> 肤色诊断</div>
+      <div class="tone-display">
+        <div class="tone-circle" id="toneCircle"></div>
+        <div class="tone-info">
+          <h3 id="toneName">暖调白皙</h3>
+          <p id="toneDesc">Fitzpatrick I-II型</p>
+        </div>
+      </div>
+      <div class="fitz-scale" id="fitzScale"></div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">色调</div>
+          <div class="metric-value" id="mUndertone">暖色调</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">明度</div>
+          <div class="metric-value" id="mBrightness">高</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">饱和度</div>
+          <div class="metric-value" id="mSaturation">中</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">四季类型</div>
+          <div class="metric-value" id="mSeason">春季型</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Season Palette -->
+    <div class="card fade-up delay-1">
+      <div class="card-title"><span>&#x1F308;</span> 推荐色板</div>
+      <div id="seasonBadge"></div>
+      <div class="palette-section">
+        <div class="palette-label">最适合你的颜色</div>
+        <div class="palette-row" id="bestColors"></div>
+      </div>
+      <div class="palette-section">
+        <div class="palette-label">建议避开的颜色</div>
+        <div class="palette-row" id="avoidColors"></div>
+      </div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="card fade-up delay-2">
+      <div class="card-title"><span>&#x2728;</span> 个性化推荐</div>
+      <div class="reco-grid" id="recoGrid"></div>
+    </div>
+
+    <!-- Retry -->
+    <button class="retry-btn fade-up delay-3" onclick="resetAll()">&#x1F504; 重新检测</button>
+  </div>
+</div>
+
+<script>
+// ==== SKIN TONE ANALYSIS ENGINE ====
+
+// Fitzpatrick scale definitions
+const FITZPATRICK = [
+  { type: 'I', label: '极白', color: '#f5deb3', desc: '极易晒伤，不会晒黑', range: [80, 100] },
+  { type: 'II', label: '白皙', color: '#f0c8a0', desc: '容易晒伤，轻微晒黑', range: [65, 80] },
+  { type: 'III', label: '中等偏白', color: '#d8a77a', desc: '有时晒伤，逐渐晒黑', range: [50, 65] },
+  { type: 'IV', label: '中等', color: '#c08c5a', desc: '较少晒伤，容易晒黑', range: [35, 50] },
+  { type: 'V', label: '中等偏深', color: '#8d5c3a', desc: '很少晒伤，深度晒黑', range: [20, 35] },
+  { type: 'VI', label: '深色', color: '#5a3520', desc: '几乎不晒伤，深色皮肤', range: [0, 20] }
+];
+
+// Season color palettes
+const SEASONS = {
+  spring: {
+    name: '春季型',
+    emoji: '&#x1F338;',
+    class: 'season-spring',
+    desc: '你的色彩如春天般明亮温暖',
+    best: ['#FF6B35','#F7C548','#FF8C42','#E8A87C','#D4E09B','#F19A3E','#C9B1FF','#FFB7B2','#85CDCA','#FFDAB9'],
+    bestNames: ['活力橘','向日葵','蜜桃橙','暖杏色','嫩芽绿','琥珀金','薰衣草','樱花粉','薄荷绿','香槟色'],
+    avoid: ['#000000','#808080','#2F4F4F','#191970','#4A0E4E','#1C1C1C'],
+    avoidNames: ['纯黑','冷灰','暗墨绿','深海军蓝','暗紫','炭黑'],
+    reco: {
+      clothing: {title:'穿搭推荐',items:'象牙白、暖杏色、珊瑚色为主色调；搭配鲜艳的橘色、明黄色点缀；避免全身深色和冷灰色系'},
+      makeup: {title:'妆容建议',items:'粉底选暖调象牙色；口红推荐珊瑚橘、蜜桃粉；眼影用暖棕、金色系；腮红选杏色或蜜桃色'},
+      hair: {title:'发色推荐',items:'蜂蜜棕、焦糖色、暖栗色、浅金棕都很适合；避免蓝黑、冷灰色染发'},
+      accessory: {title:'配饰建议',items:'金色首饰比银色更衬肤色；围巾/帽子选暖色调；墨镜选棕色或琥珀色镜框'}
+    }
+  },
+  summer: {
+    name: '夏季型',
+    emoji: '&#x1F338;',
+    class: 'season-summer',
+    desc: '你的色彩如夏日般柔和清透',
+    best: ['#B0C4DE','#DDA0DD','#F0E6EF','#87CEEB','#C8A2C8','#E6E6FA','#98D8C8','#F5B7B1','#AEC6CF','#D5B8D5'],
+    bestNames: ['雾蓝','淡紫','藕粉','天空蓝','丁香紫','薰衣草','薄荷','玫瑰粉','灰蓝','兰花紫'],
+    avoid: ['#FF4500','#FF8C00','#FFD700','#8B4513','#FF6347','#B8860B'],
+    avoidNames: ['鲜橘红','深橙','金黄','深棕','番茄红','暗金'],
+    reco: {
+      clothing: {title:'穿搭推荐',items:'以柔和的蓝灰、薰衣草紫、雾粉为主色；搭配浅灰、月白色；适合低饱和度的优雅配色'},
+      makeup: {title:'妆容建议',items:'粉底选冷调自然色；口红推荐玫瑰粉、莓果色；眼影用灰棕、淡紫系；腮红选冷调粉色'},
+      hair: {title:'发色推荐',items:'灰棕色、冷茶色、亚麻色、深灰棕很衬肤色；避免暖金和红棕色系'},
+      accessory: {title:'配饰建议',items:'银色或玫瑰金首饰更佳；围巾选柔和色调；墨镜推荐银框或灰色镜框'}
+    }
+  },
+  autumn: {
+    name: '秋季型',
+    emoji: '&#x1F342;',
+    class: 'season-autumn',
+    desc: '你的色彩如秋天般深沉温暖',
+    best: ['#8B4513','#D2691E','#CD853F','#DAA520','#556B2F','#A0522D','#BC8F8F','#F4A460','#808000','#CC7722'],
+    bestNames: ['咖啡棕','巧克力','秋麦色','暗金','橄榄绿','赭石','玫瑰棕','沙金','军绿','琥珀色'],
+    avoid: ['#FF69B4','#00BFFF','#E6E6FA','#F5F5F5','#FF1493','#00CED1'],
+    avoidNames: ['亮粉','明蓝','浅紫','纯白','玫红','青绿'],
+    reco: {
+      clothing: {title:'穿搭推荐',items:'大地色系是你的主场：驼色、棕色、橄榄绿、铁锈红；搭配奶油色或深卡其；层次感穿搭很出彩'},
+      makeup: {title:'妆容建议',items:'粉底选暖调自然色到深色；口红推荐砖红、南瓜色、裸棕色；眼影用古铜、墨绿系；腮红选砖橘或棕调'},
+      hair: {title:'发色推荐',items:'深棕、铜棕、栗色、深auburn都很合适；避免冷灰色和铂金色'},
+      accessory: {title:'配饰建议',items:'黄金、铜色、木质首饰最搭；围巾选驼色或酒红；墨镜推荐玳瑁框或棕色镜框'}
+    }
+  },
+  winter: {
+    name: '冬季型',
+    emoji: '&#x2744;',
+    class: 'season-winter',
+    desc: '你的色彩如冬日般对比鲜明',
+    best: ['#000000','#FFFFFF','#DC143C','#00008B','#4B0082','#FF0000','#008080','#C0C0C0','#FF00FF','#191970'],
+    bestNames: ['纯黑','纯白','深红','宝蓝','靛紫','正红','鸭绿','银灰','品红','海军蓝'],
+    avoid: ['#F5DEB3','#DEB887','#D2B48C','#F0E68C','#FAEBD7','#FFE4B5'],
+    avoidNames: ['小麦色','暖驼','棕褐','浅卡其','仿古白','鹿皮色'],
+    reco: {
+      clothing: {title:'穿搭推荐',items:'高对比搭配是你的优势：黑白配、正红+黑、宝蓝+白；适合纯色和鲜艳色彩；避免浑浊的中间色调'},
+      makeup: {title:'妆容建议',items:'粉底选中性或冷调；口红推荐正红、酒红、深莓色；眼影用烟灰、深蓝系；腮红选冷粉或玫红'},
+      hair: {title:'发色推荐',items:'自然黑、蓝黑、深酒红都很出彩；可以尝试高对比的挑染；避免暖棕和金色系'},
+      accessory: {title:'配饰建议',items:'银色、铂金首饰最衬；围巾选黑白或宝蓝色；墨镜推荐黑框或银框'}
+    }
+  }
+};
+
+const RECO_ICONS = {
+  clothing: '<span style="font-size:20px">&#x1F457;</span>',
+  makeup: '<span style="font-size:20px">&#x1F484;</span>',
+  hair: '<span style="font-size:20px">&#x1F487;</span>',
+  accessory: '<span style="font-size:20px">&#x1F48E;</span>'
+};
+
+// State
+let sampledColor = null;
+let cameraStream = null;
+
+// DOM refs
+const fileInput = document.getElementById('fileInput');
+const uploadArea = document.getElementById('uploadArea');
+const uploadCard = document.getElementById('uploadCard');
+const previewCard = document.getElementById('previewCard');
+const previewWrap = document.getElementById('previewWrap');
+const previewImg = document.getElementById('previewImg');
+const previewCanvas = document.getElementById('previewCanvas');
+const sampleRing = document.getElementById('sampleRing');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const cameraView = document.getElementById('cameraView');
+const cameraVideo = document.getElementById('cameraVideo');
+const loading = document.getElementById('loading');
+const results = document.getElementById('results');
+const instruction = document.getElementById('instruction');
+
+// ==== UPLOAD & CAMERA ====
+
+// Drag & drop
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+uploadArea.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) { alert('请选择图片文件'); return; }
+  const url = URL.createObjectURL(file);
+  showPreview(url);
+}
+
+function showPreview(url) {
+  previewImg.onload = () => {
+    previewWrap.style.display = 'block';
+    setupCanvas();
+  };
+  previewImg.src = url;
+  uploadCard.style.display = 'none';
+  cameraView.style.display = 'none';
+  previewCard.style.display = 'block';
+  sampleRing.style.display = 'none';
+  analyzeBtn.disabled = true;
+  sampledColor = null;
+}
+
+function setupCanvas() {
+  const img = previewImg;
+  previewCanvas.width = img.naturalWidth;
+  previewCanvas.height = img.naturalHeight;
+  const ctx = previewCanvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+}
+
+// Click to sample color
+previewWrap.addEventListener('click', e => {
+  const rect = previewImg.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const scaleX = previewCanvas.width / rect.width;
+  const scaleY = previewCanvas.height / rect.height;
+  const px = Math.round(x * scaleX);
+  const py = Math.round(y * scaleY);
+
+  // Sample a 15x15 area for better average
+  const ctx = previewCanvas.getContext('2d', { willReadFrequently: true });
+  const size = 15;
+  const half = Math.floor(size / 2);
+  const sx = Math.max(0, px - half);
+  const sy = Math.max(0, py - half);
+  const sw = Math.min(size, previewCanvas.width - sx);
+  const sh = Math.min(size, previewCanvas.height - sy);
+  const data = ctx.getImageData(sx, sy, sw, sh).data;
+
+  let r = 0, g = 0, b = 0, count = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    r += data[i]; g += data[i + 1]; b += data[i + 2]; count++;
+  }
+  r = Math.round(r / count);
+  g = Math.round(g / count);
+  b = Math.round(b / count);
+
+  sampledColor = { r, g, b };
+
+  // Show ring
+  sampleRing.style.display = 'block';
+  sampleRing.style.left = x + 'px';
+  sampleRing.style.top = y + 'px';
+  sampleRing.style.backgroundColor = `rgb(${r},${g},${b})`;
+
+  analyzeBtn.disabled = false;
+  analyzeBtn.innerHTML = '<span>&#x2728;</span> 分析肤色';
+});
+
+// Camera
+document.getElementById('cameraBtn').addEventListener('click', openCamera);
+
+async function openCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }
+    });
+    cameraVideo.srcObject = cameraStream;
+    uploadCard.style.display = 'none';
+    cameraView.style.display = 'block';
+  } catch (err) {
+    alert('无法访问摄像头，请确保已授予权限或使用相册上传');
+  }
+}
+
+function closeCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+  cameraView.style.display = 'none';
+  uploadCard.style.display = 'block';
+}
+
+function capturePhoto() {
+  const video = cameraVideo;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const url = canvas.toDataURL('image/jpeg', 0.92);
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+  showPreview(url);
+}
+
+// ==== COLOR ANALYSIS ====
+
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h, s, l = (max + min) / 2;
+  if (max === min) {
+    h = s = 0;
+  } else {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function rgbToLab(r, g, b) {
+  // sRGB -> XYZ -> Lab
+  let rr = r / 255, gg = g / 255, bb = b / 255;
+  rr = rr > 0.04045 ? Math.pow((rr + 0.055) / 1.055, 2.4) : rr / 12.92;
+  gg = gg > 0.04045 ? Math.pow((gg + 0.055) / 1.055, 2.4) : gg / 12.92;
+  bb = bb > 0.04045 ? Math.pow((bb + 0.055) / 1.055, 2.4) : bb / 12.92;
+  let x = (rr * 0.4124564 + gg * 0.3575761 + bb * 0.1804375) / 0.95047;
+  let y = (rr * 0.2126729 + gg * 0.7151522 + bb * 0.0721750);
+  let z = (rr * 0.0193339 + gg * 0.1191920 + bb * 0.9503041) / 1.08883;
+  const f = t => t > 0.008856 ? Math.pow(t, 1 / 3) : 7.787 * t + 16 / 116;
+  x = f(x); y = f(y); z = f(z);
+  return { L: 116 * y - 16, a: 500 * (x - y), b: 200 * (y - z) };
+}
+
+function determineSkinTone(r, g, b) {
+  const hsl = rgbToHsl(r, g, b);
+  const lab = rgbToLab(r, g, b);
+
+  // Lightness category (ITA angle approximation)
+  const ita = (Math.atan2(lab.L - 50, lab.b) * 180) / Math.PI;
+  const lightness = lab.L;
+
+  // Determine Fitzpatrick type
+  let fitzType = 3;
+  if (lightness >= 75) fitzType = 1;
+  else if (lightness >= 65) fitzType = 2;
+  else if (lightness >= 55) fitzType = 3;
+  else if (lightness >= 42) fitzType = 4;
+  else if (lightness >= 30) fitzType = 5;
+  else fitzType = 6;
+
+  // Warm/cool undertone
+  // In Lab: positive b = yellow (warm), negative b = blue (cool)
+  // Also consider hue angle
+  const warmScore = lab.b + (lab.a > 0 ? lab.a * 0.3 : 0);
+  const undertone = warmScore > 12 ? 'warm' : warmScore < 4 ? 'cool' : 'neutral';
+  const undertoneZh = undertone === 'warm' ? '暖色调' : undertone === 'cool' ? '冷色调' : '中性色调';
+
+  // Season determination
+  let season;
+  if (undertone === 'warm') {
+    season = lightness >= 55 ? 'spring' : 'autumn';
+  } else if (undertone === 'cool') {
+    season = lightness >= 55 ? 'summer' : 'winter';
+  } else {
+    // Neutral — pick based on lightness and saturation
+    if (lightness >= 60) season = hsl.s > 25 ? 'spring' : 'summer';
+    else season = hsl.s > 25 ? 'autumn' : 'winter';
+  }
+
+  // Brightness label
+  let brightnessLabel;
+  if (lightness >= 70) brightnessLabel = '高';
+  else if (lightness >= 50) brightnessLabel = '中';
+  else brightnessLabel = '低';
+
+  // Saturation label
+  let satLabel;
+  if (hsl.s >= 40) satLabel = '高';
+  else if (hsl.s >= 20) satLabel = '中';
+  else satLabel = '低';
+
+  // Tone name
+  const fitz = FITZPATRICK[fitzType - 1];
+  const toneNames = {
+    'warm-1': '暖调白皙', 'warm-2': '暖调白皙', 'warm-3': '暖调中等',
+    'warm-4': '暖调健康', 'warm-5': '暖调小麦', 'warm-6': '暖调深色',
+    'cool-1': '冷调瓷白', 'cool-2': '冷调白皙', 'cool-3': '冷调中等',
+    'cool-4': '冷调健康', 'cool-5': '冷调深色', 'cool-6': '冷调深色',
+    'neutral-1': '中性白皙', 'neutral-2': '中性白皙', 'neutral-3': '中性中等',
+    'neutral-4': '中性健康', 'neutral-5': '中性小麦', 'neutral-6': '中性深色',
+  };
+
+  return {
+    r, g, b, hsl, lab, ita,
+    fitzType, fitz,
+    undertone, undertoneZh,
+    season,
+    brightnessLabel,
+    satLabel,
+    toneName: toneNames[`${undertone}-${fitzType}`] || '自然肤色'
+  };
+}
+
+// ==== RENDER RESULTS ====
+
+function analyzeColor() {
+  if (!sampledColor) return;
+  loading.style.display = 'block';
+  previewCard.style.display = 'none';
+  instruction.style.display = 'none';
+
+  setTimeout(() => {
+    const result = determineSkinTone(sampledColor.r, sampledColor.g, sampledColor.b);
+    renderResults(result);
+    loading.style.display = 'none';
+    results.style.display = 'block';
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 1200);
+}
+
+function renderResults(r) {
+  const s = SEASONS[r.season];
+
+  // Tone circle
+  document.getElementById('toneCircle').style.backgroundColor = `rgb(${r.r},${r.g},${r.b})`;
+  document.getElementById('toneName').textContent = r.toneName;
+  document.getElementById('toneDesc').textContent = `Fitzpatrick ${r.fitz.type}型 · ${r.fitz.desc}`;
+
+  // Metrics
+  document.getElementById('mUndertone').textContent = r.undertoneZh;
+  document.getElementById('mBrightness').textContent = r.brightnessLabel;
+  document.getElementById('mSaturation').textContent = r.satLabel;
+  document.getElementById('mSeason').textContent = s.name;
+
+  // Fitzpatrick scale
+  const fitzEl = document.getElementById('fitzScale');
+  fitzEl.innerHTML = FITZPATRICK.map((f, i) =>
+    `<div class="fitz-item${i === r.fitzType - 1 ? ' active' : ''}" style="background:${f.color}">
+      <span>${f.label}</span>
+    </div>`
+  ).join('');
+
+  // Season badge
+  document.getElementById('seasonBadge').innerHTML =
+    `<span class="season-badge ${s.class}">${s.emoji} ${s.name} — ${s.desc}</span>`;
+
+  // Best colors
+  document.getElementById('bestColors').innerHTML = s.best.map((c, i) =>
+    `<div class="palette-chip" style="background:${c}" title="${s.bestNames[i]}">
+      <div class="tooltip">${s.bestNames[i]}</div>
+    </div>`
+  ).join('');
+
+  // Avoid colors
+  document.getElementById('avoidColors').innerHTML = s.avoid.map((c, i) =>
+    `<div class="palette-chip" style="background:${c}" title="${s.avoidNames[i]}">
+      <div class="tooltip">${s.avoidNames[i]}</div>
+    </div>`
+  ).join('');
+
+  // Recommendations
+  const recoGrid = document.getElementById('recoGrid');
+  recoGrid.innerHTML = Object.entries(s.reco).map(([key, val]) =>
+    `<div class="reco-card">
+      <div class="reco-icon">${RECO_ICONS[key]}</div>
+      <div class="reco-content">
+        <h4>${val.title}</h4>
+        <p>${val.items}</p>
+      </div>
+    </div>`
+  ).join('');
+}
+
+// ==== RESET ====
+
+function resetAll() {
+  results.style.display = 'none';
+  previewCard.style.display = 'none';
+  loading.style.display = 'none';
+  uploadCard.style.display = 'block';
+  instruction.style.display = 'flex';
+  sampleRing.style.display = 'none';
+  previewWrap.style.display = 'none';
+  analyzeBtn.disabled = true;
+  sampledColor = null;
+  fileInput.value = '';
+}
+</script>
+</body>
+</html>
